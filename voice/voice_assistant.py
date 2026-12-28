@@ -9,6 +9,8 @@ class OfflineVoiceAssistant:
         self.results = queue.Queue()
         self._request = threading.Event()
         self._shutdown = threading.Event()
+        self._state_lock = threading.Lock()
+        self._busy = False
         self._thread = threading.Thread(target=self._worker, name="JarvisVoice", daemon=True)
         self._started = False
 
@@ -18,10 +20,15 @@ class OfflineVoiceAssistant:
             self._started = True
 
     def listen_once(self):
-        if not self._started: self.start()
-        if self._request.is_set(): return False
-        self._request.set()
-        return True
+        """Queue exactly one recording; reject presses while loading/recording."""
+        if not self._started:
+            self.start()
+        with self._state_lock:
+            if self._busy or self._shutdown.is_set():
+                return False
+            self._busy = True
+            self._request.set()
+            return True
 
     def get_result(self):
         try: return self.results.get_nowait()
@@ -69,3 +76,6 @@ class OfflineVoiceAssistant:
                 elif transcript: self._speak("I did not recognize that CAD command.")
             except Exception as exc:
                 self.results.put({"status":"error", "text":str(exc), "command":None})
+            finally:
+                with self._state_lock:
+                    self._busy = False
