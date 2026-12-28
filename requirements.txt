@@ -1,0 +1,7 @@
+opencv-python
+mediapipe
+pywin32
+numpy
+faster-whisper
+sounddevice
+pyttsx3
